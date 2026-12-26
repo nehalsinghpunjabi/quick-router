@@ -40,8 +40,8 @@ cities, 10 km in villages and 25 km in the remotest places.
 ## Live traffic (optional)
 
 Set a free [TomTom](https://docs.tomtom.com/pricing/) key in the `TOMTOM_KEY` environment variable before
-starting the server. Without one, the app uses estimated times. This connection has only been tested with
-simulated replies so far.
+starting the server. Without one, the app uses estimated times. This has been checked with a real key in
+HSR Layout, Bengaluru; a switch of warehouse because of traffic has only been tested with simulated replies.
 
 ## Tests
 
