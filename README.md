@@ -6,6 +6,8 @@ items, and it plans the delivery on real roads.
 If the closest warehouse is missing something, the rider picks it up from a shop on the way instead of
 the order failing.
 
+![The map page: Warehouse A packs bread and milk, the rider picks up butter at Shop 1, and the route is drawn to the pin](docs/map.jpg)
+
 ## Run it
 
 You need Python 3.12 or newer and an internet connection for the map. There is nothing to install.
