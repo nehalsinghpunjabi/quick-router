@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quick Router</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  :root { --ink:#1c2530; --soft:#5b6673; --line:#dfe4e9; --go:#15803d; --wh:#1d5fc4; --shop:#b45309; }
+  * { box-sizing:border-box }
+  body { margin:0; height:100dvh; display:grid; grid-template-columns:350px 1fr; color:var(--ink);
+         font:15px/1.45 system-ui,sans-serif; background:#fff }
+  aside { padding:20px; overflow-y:auto; border-right:1px solid var(--line) }
+  h1 { font-size:20px; margin:0 0 2px } h2 { font-size:15px; margin:22px 0 6px }
+  p { margin:0 } .soft { color:var(--soft) }
+  fieldset { border:0; margin:0; padding:0 } legend { font-weight:700; padding:0; margin:20px 0 4px }
+  .item { display:flex; align-items:center; height:40px; border-bottom:1px solid var(--line) }
+  .item label { flex:1; display:flex; align-items:center; gap:10px; height:100%; cursor:pointer; text-transform:capitalize }
+  .item input[type=checkbox] { width:18px; height:18px; accent-color:var(--go) }
+  .item input[type=number] { width:60px; padding:4px 6px; font:inherit; border:1px solid #aab4be; border-radius:5px }
+  #result { margin-top:22px }
+  .time { font-size:34px; font-weight:750; color:var(--go); line-height:1.15; font-variant-numeric:tabular-nums }
+  .choice { display:flex; gap:10px; padding:11px 12px; margin-bottom:8px; border:1px solid #aab4be; border-radius:7px; cursor:pointer }
+  .choice:has(:checked) { border-color:var(--go); box-shadow:inset 0 0 0 1px var(--go) }
+  .choice:has(:focus-visible) { outline:2px solid var(--wh); outline-offset:2px }
+  .choice input { accent-color:var(--go); margin:4px 0 0 } .choice span { flex:1 }
+  .choice b { display:block } .choice small { color:var(--soft); font-size:13px } .choice > b { white-space:nowrap }
+  .go { display:block; margin-top:14px; font-weight:700 }
+  .go select { display:block; width:100%; margin-top:4px; padding:8px; font:inherit; font-weight:400; background:#fff; border:1px solid #aab4be; border-radius:6px }
+  .note { margin-bottom:8px } small:empty { display:none }
+  ol { margin:10px 0 0; padding-left:22px } li { margin:5px 0 }
+  table { width:100%; border-collapse:collapse } td { padding:7px 0; border-top:1px solid var(--line); vertical-align:top }
+  td:last-child { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums }
+  tr:first-child td { font-weight:650 } td small { display:block; font-weight:400; color:var(--soft); font-size:13px }
+  .error { color:#b42318 }
+  #map { height:100%; min-height:0; background:#eef1f3; cursor:crosshair; z-index:0 }
+  .mark { border-radius:50%; border:2px solid #fff; box-shadow:0 1px 4px #0007 }
+  .mark.wh { background:var(--wh); border-radius:4px } .mark.shop { background:var(--shop) }
+  .mark.house { background:#c81e1e; border-width:3px }
+  .leaflet-tooltip { font:600 12px system-ui,sans-serif; padding:2px 6px }
+  @media (max-width:760px) {
+    body { height:auto; grid-template-columns:1fr } #map { order:-1; height:52dvh }
+    aside { border-right:0; overflow:visible }
+  }
+</style>
+<aside>
+  <h1>Quick Router</h1>
+  <p class="soft" id="area"></p>
+  <label class="go">Go to <select id="places"><option value="">Choose a place</option></select></label>
+  <fieldset><legend>Items</legend><div id="items"></div></fieldset>
+  <div id="result" aria-live="polite"></div>
+</aside>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => Object.assign(document.createElement(tag), {textContent: text ?? "", className: cls ?? ""});
+const clock = s => `${Math.floor(s / 60)}m ${String(Math.floor(s % 60)).padStart(2, "0")}s`;
+const say = (text, cls = "soft") => $("result").replaceChildren(el("p", text, cls));
+const icon = (cls, size) => L.divIcon({className: "mark " + cls, iconSize: [size, size]});
+const PLACES = {
+  "Cities": {"Mumbai, Andheri": [19.119, 72.847], "Pune, Kothrud": [18.507, 73.807], "Delhi, Connaught Place": [28.632, 77.219],
+             "Ludhiana, Punjab": [30.901, 75.857], "Srinagar, Kashmir": [34.083, 74.797]},
+  "Rural and remote": {"Near Nabha, Punjab": [30.330, 76.100], "Gurez valley, Kashmir": [34.633, 74.833], "Majuli, Assam": [26.950, 94.170],
+             "Bhamragad, Maharashtra": [19.416, 80.583], "Kaza, Spiti": [32.226, 78.072], "Hanle, Ladakh": [32.783, 78.980], "Thar desert, Rajasthan": [26.830, 70.510]}};
+let map, pin, route, drawn, shown = "", latest = 0;
+
+function order() {
+  const items = {};
+  for (const row of $("items").children) {
+    const [tick, qty] = row.querySelectorAll("input");
+    if (tick.checked) items[tick.value] = Number(qty.value);
+  }
+  return items;
+}
+
+function clearRoute() { route.clearLayers(); }
+
+async function update() {
+  const mine = ++latest, items = order();   // a slower, older answer must not replace a newer one
+  if (!pin || !Object.keys(items).length) {
+    clearRoute();
+    return say(pin ? "Tick at least one item." : "Click the map to drop your pin.");
+  }
+  const at = pin.getLatLng();
+  const slow = setTimeout(() => { if (mine === latest) { clearRoute(); say("Getting the roads here. The first time in a new area can take up to a minute."); } }, 700);
+  let status, data;
+  try {
+    const r = await fetch("/api/plan", {method: "POST", body: JSON.stringify({lat: at.lat, lon: at.lng, items})});
+    status = r.ok; data = await r.json();
+  } catch { status = false; data = {error: "The server isn't answering. Is server.py still running?"}; }
+  clearTimeout(slow);
+  if (mine !== latest) return;
+  clearRoute();
+  if (!status) return say(data.error, "error");
+  drawArea(data.place);
+  show(data, at);
+}
+
+function choice(option, title, detail, checked, pick) {
+  const label = el("label", "", "choice"), text = el("span");
+  const radio = Object.assign(el("input"), {type: "radio", name: "speed", checked, onchange: pick});
+  text.append(el("b", title), el("small", detail));
+  label.append(radio, text, el("b", option.fee ? `+₹${option.fee}` : "₹0 extra"));
+  return label;
+}
+
+function show({options, closest, free, middle}, at) {
+  const box = $("result"), trip = el("div");
+  const draw = best => {
+    clearRoute();
+    const steps = el("ol");
+    steps.append(el("li", `${best.warehouse}: pack ${best.has.join(", ")}`));
+    for (const s of best.stops)
+      steps.append(el("li", `${s.shop}: pick up ${s.items.join(", ")} (shop gets ₹${s.bonus} extra)`));
+    steps.append(el("li", "Your pin"));
+    trip.replaceChildren(el("div", clock(best.total), "time"), steps);
+    L.polyline(best.path, {color: "#fff", weight: 10}).addTo(route);
+    L.polyline(best.path, {color: "#15803d", weight: 6}).addTo(route);
+    L.polyline([best.path.at(-1), at], {color: "#15803d", weight: 3, dashArray: "4 6"}).addTo(route);
+    const seen = L.latLngBounds(best.path).extend(at);
+    if (!map.getBounds().contains(seen) || map.getZoom() < 11) map.fitBounds(seen, {padding: [50, 50]});
+  };
+  if (closest === null) {
+    say("No warehouse can complete this order, even with shop stops.", "error");
+  } else {
+    const near = options[closest], noFee = options[free];
+    box.replaceChildren();
+    if (middle) box.append(el("p", `Your pin is in the middle of ${middle.between.join(" and ")}. ` + {
+      live: `${near.warehouse} is quickest in live traffic.`,
+      off: "Live traffic is off, so this uses estimated times.",
+      failed: "Live traffic didn't answer, so this uses estimated times."}[middle.status], "note"));
+    if (noFee && near.fee) {
+      const gap = noFee.total - near.total;
+      box.append(el("h2", "Choose your delivery"),
+        choice(near, (middle?.status === "live" ? "Least traffic: " : "Closest: ") + clock(near.total), `${near.warehouse}, plus a shop stop. The fee goes to the shop.`, true, () => draw(near)),
+        choice(noFee, "No fee: " + clock(noFee.total), `${noFee.warehouse} has everything. ${clock(Math.abs(gap))} ${gap < 0 ? "sooner" : "later"}.`, false, () => draw(noFee)));
+    } else if (near.fee) {
+      box.append(el("p", `No single warehouse has everything, so this order needs a shop stop: ₹${near.fee} extra, paid to the shop.`, "note"));
+    }
+    box.append(trip);
+    draw(near);
+  }
+  const table = el("table");
+  for (const o of options) {
+    const row = table.insertRow(), name = row.insertCell();
+    name.append(o.warehouse, el("small", o.missing.length ? "missing " + o.missing.join(", ") : "has everything"));
+    const time = row.insertCell();
+    time.append(o.total === null ? "not possible" : clock(o.total));
+    if (o.total !== null)
+      time.append(el("small", o.stops.length ? `via ${o.stops.map(s => s.shop).join(", ")}, +₹${o.fee}` : "direct"),
+        el("small", o.live ? "live traffic" : ""));
+  }
+  box.append(el("h2", "Warehouses, closest first"), table);
+}
+
+function dropPin(at) {
+  if (pin) pin.setLatLng(at);
+  else {
+    pin = L.marker(at, {icon: icon("house", 24), draggable: true, title: "Your pin", zIndexOffset: 1000}).addTo(map);
+    pin.on("dragend", update);
+  }
+  update();
+}
+
+function addPlaces(places, cls, size) {
+  for (const p of places) {
+    const stock = Object.entries(p.stock).map(([k, n]) => `${k} ${n}`).join(", ");
+    L.marker([p.lat, p.lon], {icon: icon(cls, size), title: `${p.name}: ${stock}`, alt: p.name})
+      .bindTooltip(el("span", p.name), {permanent: true, direction: "right", offset: [size / 2, 0]}).addTo(drawn)
+      .on("click", e => dropPin(e.latlng));
+  }
+}
+
+function drawArea(place) {
+  if (place.id === shown) return;
+  shown = place.id;
+  drawn.clearLayers();
+  const a = place.area;
+  $("area").textContent = `${a.name}, made-up warehouses and shops`;
+  L.circle([a.lat, a.lon], {radius: a.serve_m ?? a.radius_m, fill: false, color: "#5b6673", weight: 1.5, dashArray: "6 6", interactive: false}).addTo(drawn);
+  addPlaces(place.warehouses, "wh", 18); addPlaces(place.shops, "shop", 15);
+}
+
+async function start() {
+  if (!window.L) return say("The map couldn't load. This page needs an internet connection.", "error");
+  const s = await (await fetch("/api/setup")).json();
+  $("area").textContent = "Drop a pin anywhere in India";
+  PLACES["Saved"] = {[s.area.name]: [s.area.lat, s.area.lon]};
+  for (const [group, places] of Object.entries(PLACES)) {
+    const box = Object.assign(el("optgroup"), {label: group});
+    for (const [name, at] of Object.entries(places)) box.append(Object.assign(el("option", name), {value: at.join()}));
+    $("places").append(box);
+  }
+  $("places").onchange = e => {
+    if (!e.target.value) return;
+    const at = L.latLng(e.target.value.split(",").map(Number));
+    map.setView(at, 14); dropPin(at);
+  };
+  for (const name of s.items) {
+    const row = el("div", "", "item"), label = el("label");
+    const tick = Object.assign(el("input"), {type: "checkbox", value: name, checked: ["milk", "bread", "butter"].includes(name)});
+    const qty = Object.assign(el("input"), {type: "number", min: 1, value: 1, hidden: !tick.checked, ariaLabel: name + " quantity"});
+    tick.onchange = () => { qty.hidden = !tick.checked; update(); };
+    qty.onchange = update;
+    label.append(tick, name); row.append(label, qty); $("items").append(row);
+  }
+  map = L.map("map").fitBounds([[7, 68], [36, 97]]);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {maxZoom: 19, attribution: "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"}).addTo(map);
+  drawn = L.layerGroup().addTo(map);
+  route = L.layerGroup().addTo(map);
+  map.on("click", e => dropPin(e.latlng));
+  update();
+}
+start().catch(() => say("Couldn't load the page data. Is server.py still running?", "error"));
+</script>
+</html>

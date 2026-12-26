@@ -1,0 +1,132 @@
+{
+ "_note": "Demo data. The locations and stock are made up; the roads are real (OpenStreetMap).",
+ "area": {
+  "name": "Remote area",
+  "kind": "remote",
+  "lat": 26.83,
+  "lon": 70.51,
+  "radius_m": 25000,
+  "serve_m": 15000.0,
+  "max_snap_m": 4000,
+  "tracks": true,
+  "folder": "areas"
+ },
+ "packing_seconds": 120,
+ "shop_stop_seconds": 60,
+ "warehouses": [
+  {
+   "name": "Warehouse A",
+   "lat": 26.8397755,
+   "lon": 70.5036002,
+   "stock": {
+    "milk": 20,
+    "bread": 12,
+    "eggs": 30
+   }
+  },
+  {
+   "name": "Warehouse B",
+   "lat": 26.8306338,
+   "lon": 70.6544065,
+   "stock": {
+    "milk": 15,
+    "bread": 10,
+    "butter": 8,
+    "chips": 25,
+    "eggs": 30,
+    "maggi": 20
+   }
+  },
+  {
+   "name": "Warehouse C",
+   "lat": 26.95899,
+   "lon": 70.475887,
+   "stock": {
+    "milk": 9,
+    "butter": 6,
+    "eggs": 12,
+    "chips": 10
+   }
+  }
+ ],
+ "shops": [
+  {
+   "name": "Shop 1",
+   "lat": 26.7116577,
+   "lon": 70.5303744,
+   "stock": {
+    "milk": 20,
+    "bread": 15,
+    "butter": 12,
+    "eggs": 60,
+    "chips": 40,
+    "maggi": 40
+   }
+  },
+  {
+   "name": "Shop 2",
+   "lat": 26.8212511,
+   "lon": 70.3775918,
+   "stock": {
+    "milk": 20,
+    "bread": 15,
+    "butter": 12,
+    "eggs": 60,
+    "chips": 40,
+    "maggi": 40
+   }
+  },
+  {
+   "name": "Shop 3",
+   "lat": 26.9223091,
+   "lon": 70.5836499,
+   "stock": {
+    "milk": 20,
+    "bread": 15,
+    "butter": 12,
+    "eggs": 60,
+    "chips": 40,
+    "maggi": 40
+   }
+  },
+  {
+   "name": "Shop 4",
+   "lat": 26.8681662,
+   "lon": 70.5683446,
+   "stock": {
+    "milk": 20,
+    "bread": 15,
+    "butter": 12,
+    "eggs": 60,
+    "chips": 40,
+    "maggi": 40
+   }
+  },
+  {
+   "name": "Shop 5",
+   "lat": 26.9011075,
+   "lon": 70.4074742,
+   "stock": {
+    "milk": 20,
+    "bread": 15,
+    "butter": 12,
+    "eggs": 60,
+    "chips": 40,
+    "maggi": 40
+   }
+  },
+  {
+   "name": "Shop 6",
+   "lat": 26.8938943,
+   "lon": 70.4885575,
+   "stock": {
+    "milk": 20,
+    "bread": 15,
+    "butter": 12,
+    "eggs": 60,
+    "chips": 40,
+    "maggi": 40
+   }
+  }
+ ]
+}
